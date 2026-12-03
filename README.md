@@ -4,10 +4,9 @@
 <!-- badges: start -->
 
 [![R-CMD-check](https://github.com/bbuchsbaum/fmrireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bbuchsbaum/fmrireg/actions/workflows/R-CMD-check.yaml)
+[![pkgdown](https://github.com/bbuchsbaum/fmrireg/actions/workflows/pkgdown.yaml/badge.svg)](https://bbuchsbaum.github.io/fmrireg/)
 [![Codecov test
-coverage](https://codecov.io/gh/bbuchsbaum/fmrireg/branch/main/graph/badge.svg)](https://app.codecov.io/gh/bbuchsbaum/fmrireg?branch=main)
-[![License:
-MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
+coverage](https://codecov.io/gh/bbuchsbaum/fmrireg/branch/master/graph/badge.svg)](https://app.codecov.io/gh/bbuchsbaum/fmrireg?branch=master)
 [![Lifecycle:
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
@@ -83,11 +82,11 @@ results <- subset(
 results$estimate <- round(results$estimate, 2)
 results$std_error <- round(results$std_error, 2)
 results
-#> # A tibble: 2 x 4
+#> # A tibble: 2 × 4
 #>   voxel term   estimate std_error
 #>   <int> <chr>     <dbl>     <dbl>
-#> 1     1 faces      1.49      0.01
-#> 2     1 scenes     0.1       0.01
+#> 1     1 faces      1.4       0.09
+#> 2     1 scenes     0.07      0.08
 ```
 
 The recovered pattern matches the simulation: the region responds more
@@ -99,14 +98,16 @@ interface is the same.
 
 - Build task and baseline models from formulas, including canonical,
   flexible, and custom hemodynamic response functions.
-- Fit matrix-backed or imaging-backed datasets with ordinary, robust,
-  and autoregressive regression paths.
-- Define named t- and F-contrasts and export coefficient or statistic
-  maps.
+- Fit matrix-backed (`matrix_frame()`) or imaging-backed
+  (`neurovec_frame()`, `nifti_frame()`) data with ordinary, robust, and
+  autoregressive regression paths.
+- Define named t- and F-contrasts—including feature-term contrasts—and
+  export coefficient or statistic maps with `write_results()`.
 - Carry subject-level betas and standard errors—or t-statistics and
-  degrees of freedom—into group analysis.
+  degrees of freedom—into group analysis via `fmri_ttest()` and
+  `fmri_meta()`.
 - Use controlled simulations, known-truth benchmark datasets, and
-  explicit approximation diagnostics for accelerated methods.
+  explicit approximation diagnostics for accelerated (sketched) methods.
 
 ## Fit and boundaries
 

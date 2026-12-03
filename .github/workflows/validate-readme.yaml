@@ -37,8 +37,10 @@ jobs:
             test "$(grep -c '<!-- badges: start -->' "$README_FILE")" -eq 1
             test "$(grep -c '<!-- badges: end -->' "$README_FILE")" -eq 1
             grep -Fq 'actions/workflows/R-CMD-check.yaml/badge.svg' "$README_FILE"
-            grep -Fq 'codecov.io/gh/bbuchsbaum/fmrireg/branch/main/graph/badge.svg' "$README_FILE"
-            grep -Fq 'License-MIT-blue.svg' "$README_FILE"
+            grep -Fq 'actions/workflows/pkgdown.yaml/badge.svg' "$README_FILE"
+            grep -Fq 'https://bbuchsbaum.github.io/fmrireg/' "$README_FILE"
+            grep -Fq 'codecov.io/gh/bbuchsbaum/fmrireg/branch/master/graph/badge.svg' "$README_FILE"
+            grep -Fq 'app.codecov.io/gh/bbuchsbaum/fmrireg?branch=master' "$README_FILE"
             grep -Fq 'lifecycle-experimental-orange.svg' "$README_FILE"
             grep -Fq 'dataset <- matrix_frame(' "$README_FILE"
             grep -Fq 'fit <- fmri_lm(' "$README_FILE"
@@ -46,6 +48,10 @@ jobs:
             grep -Fq '## Fit and boundaries' "$README_FILE"
             if grep -Fq 'GPL' "$README_FILE"; then
               echo "Stale GPL claim in $README_FILE" >&2
+              exit 1
+            fi
+            if grep -Fq 'codecov.io/gh/bbuchsbaum/fmrireg/branch/main/' "$README_FILE"; then
+              echo "Stale Codecov main-branch badge in $README_FILE" >&2
               exit 1
             fi
           done
