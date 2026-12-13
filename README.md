@@ -5,7 +5,7 @@
 
 [![R-CMD-check](https://github.com/bbuchsbaum/fmrireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bbuchsbaum/fmrireg/actions/workflows/R-CMD-check.yaml)
 [![Codecov test
-coverage](https://codecov.io/gh/bbuchsbaum/fmrireg/branch/main/graph/badge.svg)](https://app.codecov.io/gh/bbuchsbaum/fmrireg?branch=main)
+coverage](https://codecov.io/gh/bbuchsbaum/fmrireg/branch/master/graph/badge.svg)](https://app.codecov.io/gh/bbuchsbaum/fmrireg?branch=master)
 [![License:
 MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
 [![Lifecycle:
@@ -23,22 +23,29 @@ turns formulas such as `onset ~ hrf(condition)` into HRF-convolved
 designs, estimates condition effects across voxels, and carries named
 contrasts into group analysis.
 
-> **Status:** Version 0.3.0.9000 is experimental and requires R 4.1 or later.
-> APIs may change while the package is under active development.
+> Version 0.3.0.9000 is experimental. Use R 4.3 or later for the current
+> fmridataset dependency. APIs may change during development.
 
 ## Installation
 
-Install the development version from GitHub:
+The design and HRF packages are available on CRAN. Several fitting and
+data packages still require GitHub. Install the development version with
+its required dependencies.
 
 ``` r
 install.packages("remotes")
 remotes::install_github("bbuchsbaum/fmrireg")
 ```
 
+For volume exports, pass `format = "nifti"` to `write_results()`. The
+default HDF5 writer needs the legacy `write_labeled_vec()` API in the
+fmristore revision listed in [DESCRIPTION](DESCRIPTION). The newer
+fmristore 0.2.0 uses a different file interface.
+
 ## Quick start
 
-This synthetic example makes one task-responsive time series and fits it
-without external imaging files:
+This example simulates one region with a response of 1.5 to faces and
+0.1 to scenes. It fits the two effects from a matrix and an event table.
 
 ``` r
 library(fmrireg)
@@ -83,17 +90,16 @@ results <- subset(
 results$estimate <- round(results$estimate, 2)
 results$std_error <- round(results$std_error, 2)
 results
-#> # A tibble: 2 x 4
+#> # A tibble: 2 × 4
 #>   voxel term   estimate std_error
 #>   <int> <chr>     <dbl>     <dbl>
-#> 1     1 faces      1.49      0.01
-#> 2     1 scenes     0.1       0.01
+#> 1     1 faces      1.4       0.09
+#> 2     1 scenes     0.07      0.08
 ```
 
-The recovered pattern matches the simulation: the region responds more
-to faces than to scenes. For real analyses, replace `bold` and `events`
-with time-by-voxel data and the matching event table; the modeling
-interface is the same.
+The estimates recover the stronger response to faces. For real analyses,
+replace `bold` and `events` with a time-by-voxel matrix and its event
+table. Set `TR` and `run_length` to match the acquisition.
 
 ## What it covers
 
@@ -111,16 +117,16 @@ interface is the same.
 ## Fit and boundaries
 
 fmrireg is the regression layer of an fMRI workflow. It expects
-preprocessed time series and aligned event information; it does not
-perform motion correction, anatomical registration, or spatial
-normalization. Matrix-backed examples are useful for regions of interest
+preprocessed time series and aligned event information. Complete motion
+correction, anatomical registration and spatial normalization
+separately. Matrix-backed examples are useful for regions of interest
 and testing, while the dataset and export guides cover image- and
 file-backed workflows.
 
-The package is still experimental. Exact, AR-corrected, robust, and
-accelerated engines have different statistical contracts; use the
-relevant guide rather than assuming that every option is
-interchangeable.
+The estimation method determines which noise models and standard errors
+are available. For example, voxelwise autoregressive noise requires
+runwise estimation with `estimation_spec("runwise_meta")` in the
+built-in fitter.
 
 ## Documentation
 
@@ -157,13 +163,13 @@ interchangeable.
 
 ## Optional command-line wrapper
 
-Install the wrapper into a directory on `PATH`:
+Install the wrapper into a directory on `PATH`.
 
 ``` r
 fmrireg::install_cli("~/.local/bin", overwrite = TRUE)
 ```
 
-Then inspect available commands or bundled benchmark datasets:
+Then inspect the commands and bundled benchmark datasets.
 
 ``` sh
 fmrireg --help
@@ -172,8 +178,8 @@ fmrireg benchmark list
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
-test commands. Please report reproducible bugs through the [issue
+From the package root, run `devtools::test()` to exercise the test
+suite. Report reproducible bugs through the [issue
 tracker](https://github.com/bbuchsbaum/fmrireg/issues).
 
 ## Citation
