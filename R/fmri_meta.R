@@ -23,7 +23,7 @@
 #'   \itemize{
 #'     \item "none": No robust estimation (default)
 #'     \item "huber": Huber M-estimator with IRLS
-#'     \item "t": Student-t mixture model (for heavy-tailed distributions)
+#'     \item "t": Unsupported. Earlier versions silently used ordinary weights.
 #'   }
 #' @param weights Character string specifying weighting scheme:
 #'   \itemize{
@@ -123,7 +123,7 @@ fmri_meta <- function(data,
   
   # Match arguments
   method <- match.arg(method)
-  robust <- match.arg(robust)
+  robust <- .meta_validate_robust(match.arg(robust))
   weights <- match.arg(weights)
   if (!is.null(return_cov)) return_cov <- match.arg(return_cov, c("tri"))
   
@@ -160,7 +160,7 @@ fmri_meta.group_data_h5 <- function(data,
   }
 
   method <- .meta_resolve_method(match.arg(method))
-  robust <- match.arg(robust)
+  robust <- .meta_validate_robust(match.arg(robust))
   weights <- match.arg(weights)
   if (!is.null(return_cov)) return_cov <- match.arg(return_cov, c("tri"))
   
@@ -362,7 +362,7 @@ fmri_meta.group_data_nifti <- function(data,
                                        verbose = TRUE) {
   # Similar to group_data_h5 but using read_nifti_chunk
   method <- .meta_resolve_method(match.arg(method))
-  robust <- match.arg(robust)
+  robust <- .meta_validate_robust(match.arg(robust))
   weights <- match.arg(weights)
   if (!is.null(return_cov)) return_cov <- match.arg(return_cov, c("tri"))
   
@@ -544,7 +544,7 @@ fmri_meta.group_data_csv <- function(data,
   }
   
   method <- .meta_resolve_method(match.arg(method))
-  robust <- match.arg(robust)
+  robust <- .meta_validate_robust(match.arg(robust))
   weights <- match.arg(weights)
   
   # Parse formula and create design matrix

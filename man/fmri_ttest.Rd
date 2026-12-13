@@ -68,7 +68,9 @@ are tested against \code{mu0} with the classic one-sample engine (default: FALSE
 
 \item{alpha}{Numeric scalar; FDR level if mc is not NULL (default: 0.05)}
 
-\item{sign}{Character string; sign convention for group differences:
+\item{sign}{Sign convention for the two-level factor \code{group}. A is the
+first level and B the second. For classic and meta regression, use
+treatment coding with the first level as reference.
 \itemize{
 \item "AminusB": A - B (default)
 \item "BminusA": B - A

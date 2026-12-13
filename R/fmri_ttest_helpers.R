@@ -229,7 +229,7 @@ paired_diff_block <- function(blkA, blkB, rho = 0) {
   stop("weights_custom must be length S or SxP to match data", call. = FALSE)
 }
 
-.fmri_ttest_group_term <- function(X, covars) {
+.fmri_ttest_group_term <- function(X, covars, formula = NULL, check_coding = TRUE) {
   has_group <- "group" %in% colnames(covars) &&
     is.factor(covars$group) &&
     nlevels(covars$group) == 2
@@ -238,9 +238,20 @@ paired_diff_block <- function(blkA, blkB, rho = 0) {
     return(NULL)
   }
 
-  candidates <- grep("^group[^:]*$", colnames(X), value = TRUE)
-  if (length(candidates) != 1L) {
-    return(NULL)
+  # A prefix match also picks up unrelated predictors such as groupAge.
+  # Use the formula term assignment where available. Some backends only
+  # retain the column names, so check the actual encoding as well.
+  if (!is.null(formula) && !is.null(attr(X, "assign"))) {
+    labels <- attr(stats::terms(formula, data = covars), "term.labels")
+    candidates <- colnames(X)[attr(X, "assign") %in% which(labels == "group")]
+  } else {
+    candidates <- intersect(colnames(X), paste0("group", levels(covars$group)[2L]))
+  }
+  if (length(candidates) != 1L) return(NULL)
+  if (check_coding && (nrow(X) != length(covars$group) ||
+                       !isTRUE(all(X[, candidates] == as.integer(covars$group) - 1L)))) {
+    stop("Signed group differences require treatment coding with the first ",
+         "level as reference. Use contr.treatment for group.", call. = FALSE)
   }
 
   list(
@@ -342,8 +353,9 @@ paired_diff_block <- function(blkA, blkB, rho = 0) {
     )
   }
 
-  for (nm in names(contrast)) {
-    weights[[name_map[[nm]]]] <- weights[[name_map[[nm]]]] + as.numeric(contrast[[nm]])
+  for (i in seq_along(contrast)) {
+    target <- name_map[[names(contrast)[i]]]
+    weights[[target]] <- weights[[target]] + as.numeric(contrast[[i]])
   }
 
   weights
@@ -408,11 +420,11 @@ paired_diff_block <- function(blkA, blkB, rho = 0) {
 # A subject with a non-finite outcome is dropped from that feature only, so df
 # is per feature; cov_tri (packed Var(beta) per feature) gives exact
 # contrasts on every feature, including those fitted on a subset of subjects.
-.fmri_ttest_ols <- function(Y, X) {
+.fmri_ttest_ols <- function(Y, X, return_cov = TRUE) {
   reducer <- fmrigds::get_reducer("ols:voxelwise")
   fit <- withCallingHandlers(
     reducer$fun(beta = Y, var = NULL, X = X, z = NULL, p = NULL, df = NULL,
-                df1 = NULL, df2 = NULL, opts = list(return_cov = "tri")),
+                df1 = NULL, df2 = NULL, opts = list(return_cov = if (return_cov) "tri" else "none")),
     # fmrireg documents the per-feature deletion and reports it through df.
     warning = function(w) {
       if (startsWith(conditionMessage(w), "ols:voxelwise: ")) invokeRestart("muffleWarning")
@@ -723,7 +735,7 @@ fmri_meta_fit_extended <- function(Y, V, X,
     )
     
     # Add row names
-    rn <- c(colnames(X), voxel_name)
+    rn <- c(colnames(X) %||% paste0("X", seq_len(ncol(X))), voxel_name)
     rownames(out$beta) <- rownames(out$se) <- rownames(out$z) <- rn
   }
   
@@ -747,7 +759,13 @@ fmri_meta_fit_extended <- function(Y, V, X,
 #' @param center_voxelwise Logical; center voxelwise covariate per feature
 #' @param voxel_name Name for voxelwise coefficient
 #'
-#' @return List with OLS results
+#' @return A list with coefficient, standard error and t-statistic matrices
+#'   (`beta`, `se`, `t`) and residual degrees of freedom (`df`, a scalar for
+#'   complete data or a vector by feature). Non-finite outcomes are omitted
+#'   per feature. Voxelwise covariates must be finite and, when requested,
+#'   are centered over the subjects retained for that feature. A feature
+#'   with insufficient data or loss of rank after omission returns missing
+#'   estimates.
 #'
 #' @export
 fmri_ols_fit <- function(Y, X,
@@ -765,7 +783,8 @@ fmri_ols_fit <- function(Y, X,
   if (any(!is.finite(X))) {
     stop("X must contain only finite values", call. = FALSE)
   }
-  rank_x <- qr(X)$rank
+  qx <- qr(X)
+  rank_x <- qx$rank
   if (rank_x < ncol(X)) {
     stop(
       sprintf(
@@ -798,11 +817,11 @@ fmri_ols_fit <- function(Y, X,
       stop("Voxelwise covariate must contain only finite values", call. = FALSE)
     }
 
-    C_resid <- qr.resid(qr(X), C)
+    C_resid <- qr.resid(qx, C)
     resid_norm <- sqrt(colSums(C_resid * C_resid))
     covariate_norm <- sqrt(colSums(C * C))
     unidentified <- which(
-      resid_norm <= sqrt(.Machine$double.eps) * pmax(covariate_norm, 1)
+      resid_norm <= sqrt(.Machine$double.eps) * covariate_norm
     )
     if (length(unidentified) > 0L) {
       shown <- utils::head(unidentified, 5L)
@@ -817,10 +836,29 @@ fmri_ols_fit <- function(Y, X,
     }
     
     ols <- ols_t_vcov_cpp(Y, X, C)
-    rn <- c(colnames(X), voxel_name)
-    if (!is.null(rn)) {
-      rownames(ols$beta) <- rownames(ols$se) <- rownames(ols$t) <- rn
+    # Only incomplete features need a different design. Recenter the
+    # covariate over the subjects actually included in each fit.
+    incomplete <- which(colSums(!is.finite(Y)) > 0L)
+    if (length(incomplete)) {
+      ols$df <- rep(ols$df, ncol(Y))
+      for (j in incomplete) {
+        keep <- is.finite(Y[, j])
+        ols$beta[, j] <- ols$se[, j] <- ols$t[, j] <- ols$df[j] <- NA_real_
+        if (sum(keep) <= ncol(X) + 1L) next
+        cj <- C[keep, j]
+        if (isTRUE(center_voxelwise)) cj <- cj - mean(cj)
+        design <- cbind(X[keep, , drop = FALSE], cj)
+        fit <- stats::lm.fit(design, Y[keep, j])
+        if (fit$rank < ncol(design)) next
+        ols$df[j] <- fit$df.residual
+        ols$beta[, j] <- fit$coefficients
+        s2 <- sum(fit$residuals^2) / fit$df.residual
+        ols$se[, j] <- sqrt(s2 * diag(chol2inv(qr.R(fit$qr))))
+        ols$t[, j] <- ols$beta[, j] / ols$se[, j]
+      }
     }
+    rn <- c(colnames(X) %||% paste0("X", seq_len(ncol(X))), voxel_name)
+    rownames(ols$beta) <- rownames(ols$se) <- rownames(ols$t) <- rn
   }
   
   ols

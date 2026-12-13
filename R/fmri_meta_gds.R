@@ -19,22 +19,16 @@
                           verbose = TRUE) {
 
   method  <- .meta_resolve_method(match.arg(method))
-  robust  <- match.arg(robust)
+  robust  <- .meta_validate_robust(match.arg(robust))
   weights <- match.arg(weights)
   if (!is.null(return_cov)) return_cov <- match.arg(return_cov, c("tri"))
 
   if (weights == "custom" && is.null(weights_custom)) {
     stop("weights='custom' requires 'weights_custom'", call. = FALSE)
   }
-  if (!is.null(contrasts)) {
-    if (!is.null(combine)) {
-      stop("Fit-time coefficient contrasts are unavailable for t-only combination models.",
-           call. = FALSE)
-    }
-    if (identical(robust, "t")) {
-      stop("GDS-backed fit-time contrasts do not support robust = 't'.",
-           call. = FALSE)
-    }
+  if (!is.null(contrasts) && !is.null(combine)) {
+    stop("Fit-time coefficient contrasts are unavailable for t-only combination models.",
+         call. = FALSE)
   }
 
   gcomp <- if (inherits(data, "gds")) data else fmrigds::compute(data)

@@ -880,7 +880,7 @@ plot.fmri_lm <- function(x, type = c("betas", "contrasts", "hrf", "timecourse",
 #' residuals are GLS residuals.
 #'
 #' Least-squares residuals e = M y (M = I - H) are autocorrelated even when the
-#' noise is white; for white noise E[r_k] ~= sum_t M[t, t + k] / sum_t M[t, t]
+#' noise is white; for white noise `E[r_k] ~= sum_t M[t, t + k] / sum_t M[t, t]`
 #' within a run. `expect` returns that reference, pooled the same way.
 #' @keywords internal
 #' @noRd

@@ -12,6 +12,14 @@
   method
 }
 
+.meta_validate_robust <- function(robust) {
+  if (identical(robust, "t")) {
+    stop("robust = 't' is not implemented. Use 'huber' for robust estimation or 'none'.",
+         call. = FALSE)
+  }
+  match.arg(robust, c("none", "huber"))
+}
+
 # Internal: relative weights (S x P) for weights = "equal" / "custom".
 .meta_relative_weights <- function(weights, weights_custom, S, P) {
   if (identical(weights, "equal")) {
@@ -36,6 +44,7 @@
                            weights = "ivw", weights_custom = NULL,
                            huber_c = 1.345, robust_iter = 2,
                            n_threads = .fmrireg_num_threads()) {
+  robust <- .meta_validate_robust(robust)
   Y <- as.matrix(Y)
   X <- as.matrix(X)
   storage.mode(X) <- "double"
@@ -292,7 +301,7 @@ t_to_d <- function(t, df, n = NULL) {
 #' r_to_z(r = 0.4, n = 30)
 #' @export
 r_to_z <- function(r, n) {
-  z <- 0.5 * log((1 + r) / (1 - r))
+  z <- atanh(r)
   v <- 1 / (n - 3)
   return(list(z = z, v = v))
 }
@@ -307,7 +316,7 @@ r_to_z <- function(r, n) {
 #' z_to_r(0.2)
 #' @export
 z_to_r <- function(z) {
-  (exp(2 * z) - 1) / (exp(2 * z) + 1)
+  tanh(z)
 }
 
 #' Meta-regression with one voxelwise covariate

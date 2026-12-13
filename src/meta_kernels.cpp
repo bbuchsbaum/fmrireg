@@ -27,20 +27,10 @@ inline bool solve_sympd_safe(mat& out, const mat& A, const vec& b) {
   return ok;
 }
 
+// A pseudo-inverse would give finite standard errors for unidentified
+// coefficients. Leave that feature missing if the weighted fit fails.
 inline bool inv_sympd_safe(mat& out, const mat& A) {
-  bool ok = false;
-  try {
-    out = inv_sympd(A);
-    ok = true;
-  } catch (...) {
-    try {
-      out = pinv(A);
-      ok = true;
-    } catch (...) {
-      ok = false;
-    }
-  }
-  return ok;
+  return A.is_finite() && inv_sympd(out, A);
 }
 
 inline double huber_weight(double rstd, double c) {
@@ -173,25 +163,25 @@ struct MetaResult {
 enum Method { FE=0, DL=1, PM=2, REML_ALIAS=3 };
 
 MetaResult fit_one(const mat& Xfull, const vec& yfull, const vec& vfull,
-                   int method_code, bool robust, double huber_c, int robust_iter) {
+                   int method_code, bool robust, double huber_c, int robust_iter,
+                   bool feature_design) {
 
   MetaResult out;
-  // Filter finite rows - find indices where all conditions are true
-  uvec finite_y = find_finite(yfull);
-  uvec finite_v = find_finite(vfull);
-  uvec positive_v = find(vfull > 0);
-  
-  // Find intersection of all conditions
-  uvec keep = intersect(intersect(finite_y, finite_v), positive_v);
-  if (keep.n_elem < Xfull.n_cols) return out; // not enough data
-
+  // Keep complete, positive-weight observations in subject order.
+  uvec keep(yfull.n_elem);
+  uword m = 0;
+  for (uword i = 0; i < yfull.n_elem; ++i) {
+    if (std::isfinite(yfull[i]) && std::isfinite(vfull[i]) && vfull[i] > 0)
+      keep[m++] = i;
+  }
+  const uword p = Xfull.n_cols;
+  if (m <= p) return out;
+  keep.resize(m);
   mat X = Xfull.rows(keep);
+  if ((feature_design || m != yfull.n_elem) &&
+      (!X.is_finite() || arma::rank(X) < p)) return out;
   vec y = yfull.elem(keep);
   vec v = vfull.elem(keep);
-
-  const uword m = y.n_elem;
-  const uword p = X.n_cols;
-  if (m <= p) return out;
 
   // FE Q and I2 (using w0 = 1/v)
   vec w0 = 1.0 / v;
@@ -287,6 +277,13 @@ Rcpp::List meta_fit_cov_cpp(const arma::mat& Y,      // S x P betas
   if (V.n_rows != S || V.n_cols != P) Rcpp::stop("meta_fit_cov_cpp: Y/V shape mismatch.");
   if (X.n_rows != S) Rcpp::stop("meta_fit_cov_cpp: X rows must equal nrow(Y).");
 
+  if (X.n_cols == 0 || !X.is_finite() || arma::rank(X) < X.n_cols)
+    Rcpp::stop("X must be finite and have full column rank.");
+  if (robust != "none" && robust != "huber")
+    Rcpp::stop("robust must be 'none' or 'huber'.");
+  if (robust == "huber" && (robust_iter < 1 || !std::isfinite(huber_c) || huber_c <= 0))
+    Rcpp::stop("Huber fitting requires positive robust_iter and huber_c.");
+
   const bool has_cov = voxelwise.isNotNull();
   mat Cv;
   if (has_cov) {
@@ -331,9 +328,9 @@ Rcpp::List meta_fit_cov_cpp(const arma::mat& Y,      // S x P betas
       mat Xj(S, K);
       Xj.cols(0, K - 2) = X;
       Xj.col(K - 1) = Cv.col(j);
-      res = fit_one(Xj, y, v, mcode, do_robust, huber_c, robust_iter);
+      res = fit_one(Xj, y, v, mcode, do_robust, huber_c, robust_iter, has_cov);
     } else {
-      res = fit_one(X, y, v, mcode, do_robust, huber_c, robust_iter);
+      res = fit_one(X, y, v, mcode, do_robust, huber_c, robust_iter, has_cov);
     }
     if (!res.ok) continue;
     B.col(j)   = res.beta;

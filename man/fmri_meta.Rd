@@ -39,7 +39,7 @@ records \code{method = "pm"}.
 \itemize{
 \item "none": No robust estimation (default)
 \item "huber": Huber M-estimator with IRLS
-\item "t": Student-t mixture model (for heavy-tailed distributions)
+\item "t": Unsupported. Earlier versions silently used ordinary weights.
 }}
 
 \item{weights}{Character string specifying weighting scheme:

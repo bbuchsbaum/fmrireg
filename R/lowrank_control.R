@@ -32,7 +32,7 @@
 #'   sketch can undercut; `"ihs"` was never faster than exact OLS here.
 #'
 #'   For speed, prefer `"countsketch"` or `"gaussian"`. With `p = 20`,
-#'   `m = 8p` and `r = 5e4` response columns, a sketch-and-solve fit took
+#'   `m = 8p` and 50,000 response columns, a sketch-and-solve fit took
 #'   0.04-0.06 s for `T` from 400 to 1000 scans, against 0.05-0.14 s for
 #'   exact OLS (Apple M3 Max, Accelerate BLAS). `"srht"` took 0.07-0.09 s:
 #'   its fast Walsh-Hadamard transform costs \eqn{O(T \log T)} per response

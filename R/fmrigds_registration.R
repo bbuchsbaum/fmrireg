@@ -13,8 +13,7 @@
 # Reducer kernel. fmrigds passes one contrast at a time: `beta` and `var` are
 # subjects x features, `X` is the design built from the plan's formula.
 # Options: method ("pm", "fe", "dl"; "reml" runs PM), robust ("none",
-# "huber"; "t" is accepted and fits without robust weights, as fmri_meta()
-# always has), weights ("1/var" = inverse variance with known sampling
+# "huber"), weights ("1/var" = inverse variance with known sampling
 # variances; "equal"/"custom" = relative WLS weights, see .meta_fit_core),
 # custom_weights (fmri_meta's weights_custom; named so that it cannot
 # partially match `weights`), huber_c, robust_iter, n_threads.
@@ -72,7 +71,7 @@
     options_schema = list(
       weights = c("1/var", "equal", "custom"),
       method = c("pm", "fe", "dl", "reml"),
-      robust = c("none", "huber", "t")
+      robust = c("none", "huber")
     ),
     model_contract = list(uses_X = TRUE, estimands = "linear",
                           weight_mode = "model_specific",

@@ -3,6 +3,7 @@
 
 // [[Rcpp::depends(RcppArmadillo)]]
 #include <RcppArmadillo.h>
+#include <algorithm>
 using namespace Rcpp;
 using namespace arma;
 
@@ -125,19 +126,19 @@ List welch_t_cpp(const arma::mat& Y, const IntegerVector& g_in) {
     stop("welch_t_cpp: group length must match nrow(Y).");
   }
   
-  // Map to {0, 1}
-  std::vector<int> gS(S);
-  for (uword i = 0; i < S; ++i) {
-    gS[i] = (g_in[i] == 2 || g_in[i] == 1) ? (g_in[i] - 1) : g_in[i];
-  }
-  
+  // Determine the coding for the vector as a whole; 1 has opposite
+  // meanings in the two supported encodings.
+  const int first = std::find(g_in.begin(), g_in.end(), 0) == g_in.end() ? 1 : 0;
   // Separate indices for each group
   std::vector<uword> ia, ib;
   ia.reserve(S); 
   ib.reserve(S);
   
   for (uword i = 0; i < S; ++i) {
-    if (gS[i] == 0) {
+    if (g_in[i] != first && g_in[i] != first + 1) {
+      stop("welch_t_cpp: group indicators must be 0/1 or 1/2.");
+    }
+    if (g_in[i] == first) {
       ia.push_back(i);
     } else {
       ib.push_back(i);
@@ -231,64 +232,31 @@ List ols_t_vcov_cpp(const arma::mat& Y, const arma::mat& X, const arma::mat& C) 
   mat SE(K + 1, P, fill::value(datum::nan));
   mat T(K + 1, P, fill::value(datum::nan));
   
-  // Process each feature
+  // Partial out X once per column. Only the inverse diagonal is needed
+  // for standard errors. Avoid forming a (K+1)-square inverse per feature
+  // and subtracting two nearly equal sums of squares for the last pivot.
+  const mat projector = Ainv * Xt;
+  const vec base_diag = Ainv.diag();
   for (uword j = 0; j < P; ++j) {
-    vec c = C.col(j);
-    vec y = Y.col(j);
-    
-    // Build augmented inverse via block inversion
-    vec Xtc = Xt * c;  // K x 1
-    double ssc = dot(c, c);  // scalar
-    vec AinvB = Ainv * Xtc;  // K x 1
-    double Ssch = ssc - as_scalar(Xtc.t() * AinvB);
-    
-    mat Minv;
-    Minv.set_size(K + 1, K + 1);
-    
-    if (!std::isfinite(Ssch) || Ssch <= 1e-12) {
-      // Fallback: full inverse of augmented matrix
-      mat M(K + 1, K + 1, fill::zeros);
-      M(span(0, K - 1), span(0, K - 1)) = XtX;
-      M(span(0, K - 1), K) = Xtc;
-      M(K, span(0, K - 1)) = Xtc.t();
-      M(K, K) = ssc;
-      
-      if (!inv_sympd_safe(Minv, M)) {
-        Minv = pinv(M);
-      }
-    } else {
-      // Block inversion formula
-      double Sinv = 1.0 / Ssch;
-      mat TL = Ainv + (AinvB * AinvB.t()) * Sinv;  // K x K
-      vec TR = -AinvB * Sinv;  // K x 1
-      rowvec BL = -AinvB.t() * Sinv;  // 1 x K
-      double BR = Sinv;  // 1 x 1
-      
-      Minv(span(0, K - 1), span(0, K - 1)) = TL;
-      Minv(span(0, K - 1), K) = TR;
-      Minv(K, span(0, K - 1)) = BL;
-      Minv(K, K) = BR;
-    }
-    
-    // Compute coefficients: RHS = [X'y; c'y]
-    vec rhs(K + 1);
-    rhs(span(0, K - 1)) = Xt * y;
-    rhs(K) = dot(c, y);
-    vec bj = Minv * rhs;
-    
-    // Compute residuals and variance
-    vec r = y - X * bj.head(K) - c * bj(K);
-    double s2 = dot(r, r) / df;
-    
-    // Standard errors and t-statistics
-    vec sej = sqrt(s2 * Minv.diag());
-    vec tj = bj / sej;
-    
-    B.col(j) = bj;
-    SE.col(j) = sej;
-    T.col(j) = tj;
+    const vec c = C.col(j);
+    const vec y = Y.col(j);
+    if (!y.is_finite() || !c.is_finite()) continue;
+    const vec a = projector * c;
+    const vec cr = c - X * a;
+    const double ss = dot(cr, cr);
+    if (ss <= datum::eps * dot(c, c)) continue;
+    const vec b = projector * y;
+    const vec yr = y - X * b;
+    const double slope = dot(cr, yr) / ss;
+    const vec r = yr - cr * slope;
+    const double s2 = dot(r, r) / df;
+    B.col(j).head(K) = b - a * slope;
+    B(K, j) = slope;
+    SE.col(j).head(K) = sqrt(s2 * (base_diag + square(a) / ss));
+    SE(K, j) = std::sqrt(s2 / ss);
+    T.col(j) = B.col(j) / SE.col(j);
   }
-  
+
   return List::create(
     Named("beta") = B,
     Named("se") = SE,

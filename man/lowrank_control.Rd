@@ -47,7 +47,7 @@ least-squares pass costs a single \eqn{X'Z} product, which no iterative
 sketch can undercut; \code{"ihs"} was never faster than exact OLS here.
 
 For speed, prefer \code{"countsketch"} or \code{"gaussian"}. With \code{p = 20},
-\verb{m = 8p} and \code{r = 5e4} response columns, a sketch-and-solve fit took
+\verb{m = 8p} and 50,000 response columns, a sketch-and-solve fit took
 0.04-0.06 s for \code{T} from 400 to 1000 scans, against 0.05-0.14 s for
 exact OLS (Apple M3 Max, Accelerate BLAS). \code{"srht"} took 0.07-0.09 s:
 its fast Walsh-Hadamard transform costs \eqn{O(T \log T)} per response

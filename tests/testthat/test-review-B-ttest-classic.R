@@ -72,7 +72,7 @@ test_that("B7: ols_t_cpp complete-data output is unchanged (scalar df)", {
   set.seed(9)
   Y <- matrix(stats::rnorm(30), 10, 3)
   X <- cbind(1, stats::rnorm(10))
-  ols <- ols_t_cpp(Y, X)
+  expect_warning(ols <- ols_t_cpp(Y, X), "deprecated")
   expect_length(ols$df, 1L)
   expect_equal(ols$df, 8)
   expect_equal(ols$beta, solve(crossprod(X), crossprod(X, Y)), tolerance = 1e-10)

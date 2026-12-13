@@ -780,7 +780,7 @@ fit_glm_from_suffstats <- function(model, XtX, XtS, StS, df,
 
 #' Internal: t- and F-contrast weight lists from prepared contrasts
 #'
-#' @param contrast_prep Output of [prepare_fmri_lm_contrasts()].
+#' @param contrast_prep Output of `prepare_fmri_lm_contrasts()`.
 #' @param names_from `"key"` keeps the `contrast_weights()` keys (for example
 #'   `"condition#AvB"`, the engine convention); `"name"` uses each contrast's
 #'   own `name` (`"AvB"`, the convention of the built-in fitters).
@@ -802,7 +802,7 @@ fit_glm_from_suffstats <- function(model, XtX, XtS, StS, df,
 
 #' Internal: beta and contrast statistics for a fitted coefficient matrix
 #'
-#' @param weights Output of [.prepared_contrast_weights()].
+#' @param weights Output of `.prepared_contrast_weights()`.
 #' @return `list(betas = <beta_stats_matrix() tibble>, contrasts = <list of
 #'   contrast tibbles from fit_lm_contrasts_fast()>)`.
 #' @keywords internal

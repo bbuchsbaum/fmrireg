@@ -18,12 +18,30 @@
 
 ## Dependencies
 
+* fmrireg now uses the CRAN releases of fmridesign (0.7.0 or later)
+  and fmrihrf (0.5.0 or later) in place of development snapshots.
+
 * `tidyr` moved from Imports to Suggests (it is still used by vignettes).
   `design_plot()` now reshapes the design matrix with an internal helper that
   returns the same long tibble `tidyr::pivot_longer()` produced, which trims
   the install footprint, notably under webR.
 
 ## Bug fixes
+
+* Sandwich and HAC standard errors now scale with the response even
+  for small signals. Invalid residuals affect only their own voxel.
+  Sandwich fits skip lag selection, and HAC fits compute the shared
+  window degrees of freedom once per design.
+* Meta-regression leaves a feature missing if subject exclusions make
+  its design rank deficient. Earlier versions could report estimates
+  for a group with no observations. The unimplemented `robust = "t"`
+  option now raises an error. Earlier versions applied ordinary weights
+  while labeling the fit as robust.
+* `fmri_ttest()` recognizes the group term by its formula and checks
+  treatment coding for signed regression coefficients. Voxelwise OLS
+  covariates now support unnamed designs, small units and feature-specific
+  deletion of non-finite outcomes. The deprecated Welch kernel accepts
+  both 0/1 and 1/2 group codes.
 
 * `fmri_template(contrasts = )` now reaches the fit (#265). `build_model()`
   attaches each contrast specification to the event term it resolves against,

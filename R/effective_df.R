@@ -42,7 +42,7 @@
 #' and it is captured by passing the post-whitening `resid_cov` and using
 #' `method = "satterthwaite"`.
 #'
-#' Robust down-weighting is handled by [.robust_effective_df()], the single
+#' Robust down-weighting is handled by `.robust_effective_df()`, the single
 #' implementation used by every fitting path: an observation with weight
 #' \eqn{w_i} counts as \eqn{w_i} of an observation, so the residual df is
 #' \eqn{\sum_i w_i - p}. Zero weights contribute nothing, and 0/1 weights give

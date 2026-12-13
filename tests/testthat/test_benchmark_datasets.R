@@ -149,10 +149,9 @@ test_that("every declared HRF recipe reconstructs exactly on a dense grid", {
     recipe <- recipes[[recipe_name]]
     expect_true(all(required_fields %in% names(recipe)), info = recipe_name)
     expect_identical(recipe$recipe_name, recipe_name)
-    expect_identical(
-      recipe$fmrihrf_version,
-      as.character(utils::packageVersion("fmrihrf"))
-    )
+    # Provenance belongs to the bundled artifact. Compatibility with the
+    # installed release is checked by the dense-grid comparison below.
+    expect_identical(recipe$fmrihrf_version, "0.5.0")
     reconstructed <- fmrireg:::.reconstruct_hrf_object(recipe)
     expect_equal(
       fmrihrf::evaluate(reconstructed, dense_grid),

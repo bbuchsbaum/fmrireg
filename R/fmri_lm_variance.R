@@ -70,8 +70,10 @@
 .fmri_lm_psd <- function(M) {
   M <- (M + t(M)) / 2
   ev <- eigen(M, symmetric = TRUE)
-  tol <- max(abs(ev$values), 1) * .Machine$double.eps^0.5
-  ev$values[ev$values < tol] <- 0
+  # Project only negative eigenvalues. A positive cutoff can erase a
+  # legitimate direction just by changing the units of Y or a regressor.
+  if (all(ev$values >= 0)) return(unname(M))
+  ev$values[ev$values < 0] <- 0
   scaled <- sweep(ev$vectors, 2L, sqrt(ev$values), `*`)
   tcrossprod(scaled)
 }
@@ -104,10 +106,12 @@
       meat <- meat + weight * (gamma + t(gamma))
     }
   }
-  meat <- .fmri_lm_psd(meat)
-  V <- bread %*% meat %*% bread
+  # At lag zero the meat is already a sum of crossproducts. Congruence
+  # with the bread preserves positive semidefiniteness in either case.
+  if (max_lag > 0L) meat <- .fmri_lm_psd(meat)
+  V <- bread %*% meat %*% t(bread)
   if (isTRUE(debias) && n > p) V <- V * n / (n - p)
-  .fmri_lm_psd(V)
+  unname((V + t(V)) / 2)
 }
 
 .fmri_lm_residual_covariance <- function(residual, segments, max_lag,
@@ -132,9 +136,12 @@
     block <- matrix(0, m, m)
     inside <- distance <= H
     block[inside] <- gamma[distance[inside] + 1L]
-    V[idx, idx] <- block
+    # The covariance is block diagonal. Project each segment separately
+    # to preserve exact zeros across boundaries and avoid a full n x n
+    # eigendecomposition for every voxel.
+    V[idx, idx] <- if (H > 0L) .fmri_lm_psd(block) else block
   }
-  .fmri_lm_psd(V)
+  V
 }
 
 .fmri_lm_hac_df <- function(X, residual, segments, max_lag,
@@ -176,19 +183,27 @@
   E <- as.matrix(context$residuals)
   if (nrow(X) != nrow(E)) stop("Inference context has incompatible X/residual rows.", call. = FALSE)
   segments <- .fmri_lm_segments(nrow(X), context$runs, context$censor)
-  max_lag <- if (identical(spec$max_lag, "auto")) {
+  max_lag <- if (identical(spec$method, "sandwich")) {
+    0L
+  } else if (identical(spec$max_lag, "auto")) {
     .fmri_lm_auto_max_lag(X, context$runs, context$censor)
   } else {
     as.integer(spec$max_lag)
   }
-  if (identical(spec$method, "sandwich")) max_lag <- 0L
   model_based <- identical(spec$method, "model")
   rank_X <- qr(X)$rank
+  # A non-finite residual in an included scan invalidates only its voxel.
+  # Check one column at a time to avoid copying the full residual matrix.
+  included <- unlist(segments, use.names = FALSE)
+  valid <- vapply(seq_len(ncol(E)), function(v) {
+    all(is.finite(E[included, v]))
+  }, logical(1))
 
   covariance <- NULL
   if (!model_based) {
     bread <- .fmri_lm_bread(X)
     covariance <- lapply(seq_len(ncol(E)), function(v) {
+      if (!valid[v]) return(matrix(NA_real_, ncol(X), ncol(X)))
       .fmri_lm_score_covariance(
         X, E[, v], segments, max_lag = max_lag,
         taper = spec$taper, debias = spec$debias, bread = bread
@@ -204,6 +219,7 @@
       })
       XtXinv <- .satterthwaite_xtxinv(X)
       df <- vapply(seq_len(ncol(E)), function(v) {
+        if (!valid[v]) return(NA_real_)
         resid_cov <- .fmri_lm_residual_covariance(
           E[, v], segments, max_lag = max_lag, taper = spec$taper,
           distances = distances
@@ -214,14 +230,10 @@
         )
       }, numeric(1))
     } else {
-      nominal <- sum(vapply(segments, length, integer(1))) -
-        qr(X[unlist(segments), , drop = FALSE])$rank
-      df <- vapply(seq_len(ncol(E)), function(v) {
-        .fmri_lm_hac_df(
-          X, E[, v], segments, max_lag = max_lag,
-          taper = spec$taper, nominal = nominal
-        )
-      }, numeric(1))
+      # Window energy and nominal df depend only on the design and
+      # segments. Every voxel in this context shares both.
+      common_df <- .fmri_lm_hac_df(X, NULL, segments, max_lag, spec$taper)
+      df <- rep(common_df, ncol(E))
     }
   }
   if (!is.null(context$robust_weights)) {
@@ -231,6 +243,7 @@
       .robust_effective_df(context$robust_weights, rank_X, df_base = d)
     }, numeric(1))
   }
+  df[!valid] <- NA_real_
   list(covariance = covariance, df = df, max_lag = max_lag,
        segments = segments)
 }
@@ -244,7 +257,7 @@
   if (length(covariance) != V) stop("One covariance matrix is required per voxel.", call. = FALSE)
   if (length(df) == 1L) df <- rep(df, V)
 
-  se <- stat <- prob <- matrix(NA_real_, V, p)
+  se <- stat <- prob <- matrix(NA_real_, V, p, dimnames = dimnames(estimate))
   for (v in seq_len(V)) {
     cv <- covariance[[v]]
     if (is.null(cv) || any(dim(cv) != c(p, p))) next

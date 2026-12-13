@@ -24,7 +24,13 @@ fmri_ols_fit(
 \item{voxel_name}{Name for voxelwise coefficient}
 }
 \value{
-List with OLS results
+A list with coefficient, standard error and t-statistic matrices
+(\code{beta}, \code{se}, \code{t}) and residual degrees of freedom (\code{df}, a scalar for
+complete data or a vector by feature). Non-finite outcomes are omitted
+per feature. Voxelwise covariates must be finite and, when requested,
+are centered over the subjects retained for that feature. A feature
+with insufficient data or loss of rank after omission returns missing
+estimates.
 }
 \description{
 Wrapper for OLS t-tests that supports an optional voxelwise covariate.

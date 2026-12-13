@@ -16,8 +16,8 @@ Depends:
 Imports:
     fmriAR (>= 0.3.3),
     fmrigds (>= 0.1.0.9002),
-    fmridesign (>= 0.6.1.9000),
-    fmrihrf (>= 0.4.0),
+    fmridesign (>= 0.7.0),
+    fmrihrf (>= 0.5.0),
     fmrilss (>= 0.1.0),
     stats,
     splines,
@@ -43,7 +43,7 @@ RoxygenNote: 7.3.3
 Roxygen: list(
     markdown = TRUE,
     roclets = c("namespace", "rd", "roxyglobals::global_roclet"))
-Suggests: 
+Suggests:
     testthat,
     RNifti,
     fmristore,
@@ -69,13 +69,11 @@ Suggests:
 Remotes:
     bbuchsbaum/bidser@e6d09f85a206dc59db23a086c875b869b5d51891,
     bbuchsbaum/fmriAR@ca27f2772bb4675573fae717a992c993c2f986c8,
-    bbuchsbaum/fmrihrf@b9f6a90b05bdf3673ed43414eb06ec6c74200d43,
     bbuchsbaum/fmristore@e7fbbfca181ebd118acee150774a4f58640e039d,
     bbuchsbaum/fmrigds@cb5f44beff30d0774b2cdd90d8971ae54a4eeada,
     anthonynorth/roxyglobals@ab29bdcd2e618fbfd91356fc22095e961b48333d,
     bbuchsbaum/fmridataset,
-    bbuchsbaum/fmrilss@f851fb0632f90da12512212af5b80c9623c93fde,
-    bbuchsbaum/fmridesign@005606d72d1a5492292d51d3d7b755b3434e2f1c
+    bbuchsbaum/fmrilss@f851fb0632f90da12512212af5b80c9623c93fde
 VignetteBuilder: knitr
 URL: https://bbuchsbaum.github.io/fmrireg/, https://github.com/bbuchsbaum/fmrireg
 BugReports: https://github.com/bbuchsbaum/fmrireg/issues

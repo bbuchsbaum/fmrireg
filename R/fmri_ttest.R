@@ -43,7 +43,9 @@
 #'     \item "spatial_fdr": Spatially-aware FDR
 #'   }
 #' @param alpha Numeric scalar; FDR level if mc is not NULL (default: 0.05)
-#' @param sign Character string; sign convention for group differences:
+#' @param sign Sign convention for the two-level factor `group`. A is the
+#'   first level and B the second. For classic and meta regression, use
+#'   treatment coding with the first level as reference.
 #'   \itemize{
 #'     \item "AminusB": A - B (default)
 #'     \item "BminusA": B - A
@@ -133,7 +135,9 @@ fmri_ttest <- function(gd,
     stop("The design matrix for `formula` is rank deficient (", qr(X)$rank,
          " of ", ncol(X), " columns are estimable).", call. = FALSE)
   }
-  group_info <- .fmri_ttest_group_term(X, inp$covars)
+  group_info <- if (!isTRUE(paired)) {
+    .fmri_ttest_group_term(X, inp$covars, formula, check_coding = engine != "welch")
+  }
 
   # File-backed sources (gds, group_data_*) are read on demand; the meta engine
   # hands them to fmri_meta(). Every other engine works on the subjects x
@@ -285,7 +289,7 @@ fmri_ttest <- function(gd,
                           center_voxelwise = center_voxelwise,
                           voxel_name = voxel_name)
     } else {
-      ols <- .fmri_ttest_ols(Y, X)
+      ols <- .fmri_ttest_ols(Y, X, return_cov = !is.null(raw_weights))
     }
     res <- .fmri_ttest_ols_stats(ols, P)
     if (!is.null(raw_weights)) {
